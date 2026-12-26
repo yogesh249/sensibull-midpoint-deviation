@@ -1,12 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Sensibull MTM & Expiry Profit Recorder",
-  "version": "1.2.1",
-  "description": "Adds a 'Record MTM and expiry Profit' button to the Sensibull option strategy builder. Saves MTM, expiry profit and India VIX permanently and plots MTM vs time per expiry.",
-  "permissions": ["storage", "unlimitedStorage"],
+  "name": "Sensibull Midpoint Deviation",
+  "version": "1.0.0",
+  "description": "Shows SPOT's deviation from the midpoint of the 2 nearest SELL strikes on Sensibull Option Strategy Builder.",
   "content_scripts": [
     {
-      "matches": ["https://web.sensibull.com/*"],
+      "matches": ["https://web.sensibull.com/option-strategy-builder*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
