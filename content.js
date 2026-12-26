@@ -1,5 +1,5 @@
 /* Sensibull Midpoint Deviation
- * Finds the 2 SELL strikes nearest to SPOT, takes their midpoint, and shows
+ * Finds the SELL PE and SELL CE nearest to SPOT, takes their midpoint, and shows
  * (SPOT - midpoint) next to the summary row. Font size of the value grows with distance.
  *
  * Sensibull's styled-components class names (sc-xxxx, cBbeyY ...) are regenerated on
@@ -54,29 +54,37 @@
     }
     if (strike === null) return null;
 
-    const m = clone.textContent.match(/\b(CE|PE)\b/);
+    // join text nodes with spaces: textContent glues "24900" + "PE" and breaks \b
+    const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.nodeValue);
+    const m = parts.join(' ').match(/(?:\b|\d)(CE|PE)\b/);
     return { side, strike, type: m ? m[1] : null };
   }
 
-  function getSellStrikes() {
-    const set = new Set();
+  function getSellLegs() {
+    const legs = [];
     document.querySelectorAll('.instrument-label').forEach((label) => {
       if (label.closest('.summary-item')) return; // closed positions
       const r = parseLabel(label);
-      if (r && r.side === 'S') set.add(r.strike);
+      if (r && r.side === 'S' && r.type) legs.push(r);
     });
-    return [...set];
+    return legs;
   }
 
   function compute() {
     const spot = getSpot();
     if (spot === null) return { error: 'no spot' };
-    const strikes = getSellStrikes();
-    if (strikes.length < 2) return { error: 'need 2 sell strikes', spot };
-    strikes.sort((a, b) => Math.abs(a - spot) - Math.abs(b - spot));
-    const [s1, s2] = strikes;
-    const mid = (s1 + s2) / 2;
-    return { spot, s1, s2, mid, dev: spot - mid };
+    const legs = getSellLegs();
+    const nearest = (type) =>
+      legs.filter((l) => l.type === type)
+        .map((l) => l.strike)
+        .sort((a, b) => Math.abs(a - spot) - Math.abs(b - spot))[0];
+    const pe = nearest('PE');
+    const ce = nearest('CE');
+    if (pe === undefined || ce === undefined) return { error: 'need 1 sell PE and 1 sell CE', spot };
+    const mid = (pe + ce) / 2;
+    return { spot, pe, ce, mid, dev: spot - mid };
   }
 
   const sizeFor = (d) => SLABS.find((s) => d < s.max).size;
@@ -157,14 +165,14 @@
     const fifth = findRow();
     const devTxt = r.error ? 'n/a' : signed(r.dev);
     const size = r.error ? '' : sizeFor(Math.abs(r.dev)) + 'px';
-    const midLabel = r.error ? 'Midpoint' : `Mid of ${fmt(r.s1)} / ${fmt(r.s2)}`;
+    const midLabel = r.error ? 'Midpoint' : `Mid of ${fmt(r.pe)} PE / ${fmt(r.ce)} CE`;
     const midTxt = r.error ? '—' : fmt(r.mid);
 
     if (!fifth) {
       document.querySelectorAll(`[${ATTR}="dev"],[${ATTR}="mid"]`).forEach((n) => n.remove());
       const f = ensureFloat();
       const t = r.error ? `Deviation from midpoint: n/a (${r.error})`
-        : `Deviation from midpoint: ${devTxt}  |  Mid ${midTxt} (${fmt(r.s1)} / ${fmt(r.s2)})`;
+        : `Deviation from midpoint: ${devTxt}  |  Mid ${midTxt} (${fmt(r.pe)} PE / ${fmt(r.ce)} CE)`;
       if (f.textContent !== t) f.textContent = t;
       return;
     }
